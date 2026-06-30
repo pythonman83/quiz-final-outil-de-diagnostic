@@ -1,0 +1,1747 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz — outil de diagnostic système TSSR | MODE 83</title>
+<meta name="description" content="Quiz de 30 questions sur l'outil de diagnostic Windows en PowerShell 5.1. Validation des acquis pour les stagiaires TSSR du centre MODE 83, Draguignan. Seuil de réussite : 70 %.">
+<meta name="author" content="Jean-Claude Lugo">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0D0D0D">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&amp;family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+
+<!-- Génération du PDF nominatif (vectoriel, texte net, lisible) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+
+
+<!-- Favicon principal -->
+<link rel="icon" type="image/png" sizes="499x282" href="images/favicon.png">
+
+<style>
+/* =====================================================================
+  SYSTÈME DE DESIGN OBSIDIENNE / OR — MODE 83
+  Lisible en clair ET en sombre, contrastes AA, texte ≥ 1.05rem
+  Police de corps : Atkinson Hyperlegible (conçue pour la basse vision)
+====================================================================== */
+
+:root {
+  --font-titre: "Playfair Display", Georgia, serif;
+  --font-corps: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", "Consolas", monospace;
+  --rayon: 14px;
+  --transition: 200ms ease;
+}
+
+/* ---------- THÈME SOMBRE (obsidienne) ---------- */
+:root[data-theme="dark"] {
+  --bg: #0D0D0D;
+  --bg-2: #161616;
+  --panel: #1A1A1A;
+  --panel-2: #202020;
+  --bordure: #2E2A1E;
+  --bordure-forte: #C9A227;
+  --texte: #ECECEC;
+  --texte-doux: #BDBDBD;
+  --or: #E3C04B;          /* or clair, lisible sur fond noir */
+  --or-fort: #C9A227;
+  --or-faible: rgba(201,162,39,0.14);
+  --ok: #5FD08A;
+  --ok-faible: rgba(95,208,138,0.14);
+  --alerte: #FF7A7A;
+  --alerte-faible: rgba(255,122,122,0.14);
+  --ombre: 0 18px 50px rgba(0,0,0,0.55);
+}
+
+/* ---------- THÈME CLAIR (parchemin doré) ---------- */
+:root[data-theme="light"] {
+  --bg: #F4EFDF;
+  --bg-2: #EFE8D3;
+  --panel: #FFFFFF;
+  --panel-2: #FBF7EB;
+  --bordure: #E0D8BF;
+  --bordure-forte: #9A7A12;
+  --texte: #1C1B17;
+  --texte-doux: #4A463B;
+  --or: #8A6D0F;          /* or assombri : contraste AA sur blanc */
+  --or-fort: #6E5608;
+  --or-faible: rgba(154,122,18,0.12);
+  --ok: #1B7A45;
+  --ok-faible: rgba(27,122,69,0.12);
+  --alerte: #B22222;
+  --alerte-faible: rgba(178,34,34,0.10);
+  --ombre: 0 14px 40px rgba(120,100,40,0.18);
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+body {
+  background: var(--bg);
+  color: var(--texte);
+  font-family: var(--font-corps);
+  font-size: 1.08rem;       /* base > 1.05rem demandé */
+  line-height: 1.7;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tous les textes ≥ 1.05rem */
+p, li, td, th, dd, dt, label, figcaption, small, .lede, .note { font-size: 1.05rem; }
+
+a { color: var(--or); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { color: var(--or-fort); }
+
+/* ---------- ACCESSIBILITÉ : focus visible partout ---------- */
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--bordure-forte);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Lien d'évitement clavier */
+.skip-link {
+  position: absolute; left: -999px; top: 0; z-index: 2000;
+  background: var(--or-fort); color: #0D0D0D; padding: .7rem 1.2rem;
+  font-weight: 700; border-radius: 0 0 10px 0;
+}
+.skip-link:focus { left: 0; }
+
+/* ============================================================
+  EN-TÊTE FIXE + BASCULE DE THÈME + HORLOGE
+=============================================================== */
+.barre {
+  position: sticky; top: 0; z-index: 1000;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--bordure);
+}
+.barre-inner {
+  max-width: 1100px; margin: 0 auto; padding: .7rem 1.25rem;
+  display: flex; align-items: center; gap: 1rem; justify-content: space-between;
+  flex-wrap: wrap;
+}
+.marque { display: flex; align-items: center; gap: .7rem; font-family: var(--font-titre); font-weight: 700; }
+.marque .pastille {
+  width: 42px; height: 42px; border-radius: 10px; flex: none;
+  background: linear-gradient(145deg, var(--or), var(--or-fort));
+  display: grid; place-items: center; color: #0D0D0D; font-size: 1.05rem; font-weight: 800;
+  box-shadow: 0 0 0 1px var(--bordure-forte) inset;
+  font-family: var(--font-corps);
+}
+.marque-txt { line-height: 1.15; }
+.marque-txt strong { font-size: 1.15rem; display: block; color: var(--texte); }
+.marque-txt span { font-size: 1.05rem; color: var(--texte-doux); font-family: var(--font-corps); }
+
+.barre-droite { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+
+.horloge-pill {
+  display: inline-flex; align-items: center; gap: .5rem;
+  background: var(--panel); border: 1px solid var(--bordure);
+  border-radius: 999px; padding: .45rem .9rem;
+  font-family: var(--font-code); font-size: 1.05rem; color: var(--texte-doux);
+}
+.horloge-pill .point {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--ok); box-shadow: 0 0 8px var(--ok);
+  animation: clignote 2s ease-in-out infinite;
+}
+@keyframes clignote { 0%,100%{opacity:1} 50%{opacity:.35} }
+.horloge-pill time { color: var(--or); font-weight: 700; }
+
+.bascule {
+  display: inline-flex; align-items: center; gap: .55rem;
+  background: var(--panel); color: var(--texte);
+  border: 1px solid var(--bordure-forte); border-radius: 999px;
+  padding: .55rem 1.05rem; cursor: pointer; font-family: var(--font-corps);
+  font-size: 1.05rem; font-weight: 700; transition: var(--transition);
+}
+.bascule:hover { background: var(--or-faible); }
+.bascule .ico { font-size: 1.2rem; line-height: 1; }
+
+/* ============================================================
+  HÉRO
+=============================================================== */
+.hero {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(1200px 400px at 80% -10%, var(--or-faible), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, var(--or-faible), transparent 55%),
+    var(--bg-2);
+  border-bottom: 1px solid var(--bordure);
+}
+.hero-inner { max-width: 1000px; margin: 0 auto; padding: 3.2rem 1.25rem 2.4rem; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: .5rem;
+  font-family: var(--font-code); font-size: 1.05rem; letter-spacing: .04em;
+  color: var(--or); text-transform: uppercase;
+  border: 1px solid var(--bordure-forte); border-radius: 999px;
+  padding: .35rem .9rem; background: var(--or-faible); margin-bottom: 1.1rem;
+}
+h1 {
+  font-family: var(--font-titre); font-weight: 800;
+  font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.12; margin: 0 0 1rem;
+  color: var(--texte);
+}
+h1 .or { color: var(--or); }
+.lede { color: var(--texte-doux); max-width: 60ch; margin: 0; font-size: 1.18rem; }
+
+.hero-faits {
+  list-style: none; padding: 0; margin: 1.6rem 0 0;
+  display: flex; flex-wrap: wrap; gap: .7rem;
+}
+.hero-faits li {
+  display: inline-flex; align-items: center; gap: .5rem;
+  background: var(--panel); border: 1px solid var(--bordure);
+  border-radius: 999px; padding: .5rem 1rem; color: var(--texte);
+}
+.hero-faits b { color: var(--or); }
+
+/* ============================================================
+  ZONE PRINCIPALE / PANNEAUX
+=============================================================== */
+main { max-width: 880px; margin: 0 auto; padding: 2.4rem 1.25rem 4rem; }
+
+.panneau {
+  background: var(--panel);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  padding: 2rem 1.9rem;
+}
+h2 {
+  font-family: var(--font-titre); font-weight: 700;
+  font-size: clamp(1.5rem, 3.4vw, 2rem); margin: 0 0 .6rem; color: var(--texte);
+}
+h3 {
+  font-family: var(--font-titre); font-weight: 700;
+  font-size: clamp(1.25rem, 2.8vw, 1.5rem); margin: 0 0 .9rem; color: var(--texte);
+}
+.sous { color: var(--texte-doux); margin: 0 0 1.6rem; }
+
+/* ---------- FORMULAIRE D'ACCUEIL ---------- */
+.champ { margin-bottom: 1.3rem; }
+.champ label { display: block; font-weight: 700; margin-bottom: .5rem; color: var(--texte); }
+.champ input[type="text"] {
+  width: 100%; font-family: var(--font-corps); font-size: 1.1rem;
+  color: var(--texte); background: var(--panel-2);
+  border: 2px solid var(--bordure); border-radius: 10px;
+  padding: .85rem 1rem; transition: var(--transition);
+}
+.champ input[type="text"]:focus { border-color: var(--bordure-forte); }
+.champ input[type="text"]::placeholder { color: var(--texte-doux); opacity: .8; }
+.aide-champ { color: var(--texte-doux); font-size: 1.05rem; margin: .5rem 0 0; }
+.erreur-champ {
+  color: var(--alerte); font-weight: 700; margin: .6rem 0 0; display: none;
+}
+
+/* ---------- BOUTONS PREMIUM ---------- */
+.btn-or {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+  font-family: var(--font-corps); font-weight: 700; font-size: 1.1rem;
+  color: #0D0D0D; cursor: pointer; border: none;
+  background: linear-gradient(150deg, var(--or), var(--or-fort) 60%, var(--bordure-forte));
+  border-radius: 999px; padding: .85rem 1.8rem;
+  box-shadow: 0 8px 22px rgba(0,0,0,.3), 0 0 0 1px var(--bordure-forte) inset;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.btn-or:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0,0,0,.4), 0 0 0 1px var(--bordure-forte) inset; }
+.btn-or:active { transform: translateY(0); }
+.btn-or:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+
+.btn-vide {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+  font-family: var(--font-corps); font-weight: 700; font-size: 1.05rem;
+  color: var(--texte); cursor: pointer;
+  background: var(--panel-2); border: 2px solid var(--bordure-forte);
+  border-radius: 999px; padding: .8rem 1.6rem; transition: var(--transition);
+}
+.btn-vide:hover { background: var(--or-faible); }
+
+/* ============================================================
+  QUIZ
+=============================================================== */
+.quiz-tete {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; flex-wrap: wrap; margin-bottom: 1.2rem;
+}
+.quiz-compteur { font-family: var(--font-code); font-size: 1.05rem; color: var(--texte-doux); }
+.quiz-compteur b { color: var(--or); font-size: 1.25rem; }
+.quiz-phase {
+  font-family: var(--font-code); font-size: 1.05rem; color: var(--or);
+  border: 1px solid var(--bordure-forte); border-radius: 999px;
+  padding: .3rem .85rem; background: var(--or-faible);
+}
+
+/* Barre de progression */
+.progress-piste {
+  height: 12px; border-radius: 999px; background: var(--panel-2);
+  border: 1px solid var(--bordure); overflow: hidden; margin-bottom: 1.8rem;
+}
+.progress-jauge {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--or), var(--or-fort), var(--bordure-forte));
+  border-radius: 999px; transition: width .4s ease;
+}
+
+.question-txt {
+  font-family: var(--font-titre); font-weight: 700;
+  font-size: clamp(1.3rem, 3vw, 1.65rem); line-height: 1.35;
+  color: var(--texte); margin: 0 0 1.4rem;
+}
+
+/* Options de réponse */
+.options { list-style: none; padding: 0; margin: 0 0 1.4rem; display: grid; gap: .85rem; }
+.option-btn {
+  width: 100%; text-align: left; display: flex; align-items: flex-start; gap: .9rem;
+  font-family: var(--font-corps); font-size: 1.1rem; color: var(--texte);
+  background: var(--panel-2); border: 2px solid var(--bordure);
+  border-radius: 12px; padding: 1rem 1.15rem; cursor: pointer;
+  transition: var(--transition);
+}
+.option-btn:hover:not(:disabled) { border-color: var(--bordure-forte); background: var(--or-faible); }
+.option-btn:disabled { cursor: default; }
+.option-lettre {
+  flex: none; width: 34px; height: 34px; border-radius: 8px;
+  display: grid; place-items: center; font-weight: 800; font-family: var(--font-code);
+  background: var(--panel); border: 1px solid var(--bordure-forte); color: var(--or);
+}
+.option-txt { padding-top: .2rem; }
+
+/* États après réponse */
+.option-btn.correcte {
+  border-color: var(--ok); background: var(--ok-faible);
+}
+.option-btn.correcte .option-lettre { background: var(--ok); color: #06210f; border-color: var(--ok); }
+.option-btn.fausse {
+  border-color: var(--alerte); background: var(--alerte-faible);
+}
+.option-btn.fausse .option-lettre { background: var(--alerte); color: #2a0606; border-color: var(--alerte); }
+.option-marque { margin-left: auto; font-weight: 800; font-size: 1.2rem; }
+.option-btn.correcte .option-marque { color: var(--ok); }
+.option-btn.fausse .option-marque { color: var(--alerte); }
+
+/* Bloc de retour immédiat */
+.feedback {
+  border-radius: 12px; padding: 1.1rem 1.25rem; margin: 0 0 1.4rem;
+  border: 2px solid var(--bordure); display: none;
+}
+.feedback.montre { display: block; }
+.feedback.bon { border-color: var(--ok); background: var(--ok-faible); }
+.feedback.mauvais { border-color: var(--alerte); background: var(--alerte-faible); }
+.feedback-titre { font-weight: 800; font-size: 1.15rem; margin: 0 0 .35rem; display: flex; align-items: center; gap: .5rem; }
+.feedback.bon .feedback-titre { color: var(--ok); }
+.feedback.mauvais .feedback-titre { color: var(--alerte); }
+.feedback-txt { margin: 0; color: var(--texte); }
+.feedback-ref { margin: .6rem 0 0; color: var(--texte-doux); font-size: 1.05rem; }
+.feedback-ref b { color: var(--or); }
+
+.quiz-pied { display: flex; justify-content: flex-end; }
+
+/* ============================================================
+  RÉSULTAT
+=============================================================== */
+.score-cercle {
+  width: 190px; height: 190px; margin: 0 auto 1.5rem; position: relative;
+}
+.score-cercle svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.score-fond { stroke: var(--panel-2); }
+.score-prog { transition: stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1); stroke-linecap: round; }
+.score-centre {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+}
+.score-centre .pct { font-family: var(--font-titre); font-weight: 800; font-size: 2.8rem; line-height: 1; color: var(--texte); }
+.score-centre .frac { font-family: var(--font-code); font-size: 1.1rem; color: var(--texte-doux); margin-top: .25rem; }
+
+.verdict {
+  text-align: center; font-family: var(--font-titre); font-weight: 800;
+  font-size: clamp(1.6rem, 4vw, 2.2rem); margin: 0 0 .4rem;
+}
+.verdict.reussi { color: var(--ok); }
+.verdict.echoue { color: var(--alerte); }
+.verdict-chip {
+  display: inline-flex; align-items: center; gap: .5rem;
+  font-family: var(--font-code); font-size: 1.05rem; font-weight: 700;
+  border-radius: 999px; padding: .35rem 1rem; margin: 0 auto 1.4rem;
+}
+.verdict-chip.reussi { color: var(--ok); background: var(--ok-faible); border: 1px solid var(--ok); }
+.verdict-chip.echoue { color: var(--alerte); background: var(--alerte-faible); border: 1px solid var(--alerte); }
+.centre { text-align: center; }
+
+.appreciation {
+  text-align: center; color: var(--texte); font-size: 1.18rem;
+  max-width: 60ch; margin: 0 auto 2rem;
+}
+
+.bloc-revoir {
+  background: var(--panel-2); border: 1px solid var(--bordure);
+  border-left: 5px solid var(--or-fort); border-radius: 12px;
+  padding: 1.4rem 1.5rem; margin: 0 0 2rem;
+}
+.bloc-revoir h3 { margin-top: 0; }
+.liste-revoir { list-style: none; padding: 0; margin: .6rem 0 0; display: grid; gap: .7rem; }
+.liste-revoir li {
+  display: flex; gap: .8rem; align-items: flex-start;
+  padding: .8rem 1rem; background: var(--panel); border: 1px solid var(--bordure);
+  border-radius: 10px;
+}
+.liste-revoir .puce {
+  flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--or-faible); border: 1px solid var(--bordure-forte);
+  color: var(--or); font-family: var(--font-code); font-weight: 800; font-size: 1.05rem;
+}
+.revoir-ok {
+  display: flex; gap: .8rem; align-items: center;
+  color: var(--ok); font-weight: 700; font-size: 1.15rem;
+}
+
+.actions-resultat {
+  display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; margin-top: .5rem;
+}
+.rappel-teams {
+  margin: 1.6rem auto 0; max-width: 64ch; text-align: center;
+  color: var(--texte-doux); font-size: 1.05rem;
+}
+.rappel-teams b { color: var(--or); }
+.rappel-teams .mail { font-family: var(--font-code); color: var(--or); font-weight: 700; }
+
+/* ============================================================
+  PIED DE PAGE
+=============================================================== */
+.pied {
+  border-top: 1px solid var(--bordure); background: var(--bg-2);
+  text-align: center; padding: 2rem 1.25rem; color: var(--texte-doux);
+}
+.pied b { color: var(--or); }
+
+/* ============================================================
+  BARRE DE DÉFILEMENT PERSONNALISÉE (Google Chrome / WebKit)
+  Reprend les couleurs du thème : clair ET sombre.
+=============================================================== */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track { background: var(--bg-2); border-left: 1px solid var(--bordure); }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(160deg, var(--or), var(--or-fort) 55%, var(--bordure-forte));
+  border: 3px solid var(--bg-2);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--bordure-forte) inset;
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(160deg, var(--or-fort), var(--bordure-forte)); }
+::-webkit-scrollbar-thumb:active { background: var(--or-fort); }
+::-webkit-scrollbar-corner { background: var(--bg-2); }
+
+/* ============================================================
+  BOUTON RETOUR HAUT — effet ascenseur, sons départ + arrivée
+  Couleurs issues des variables du thème (clair + sombre).
+=============================================================== */
+.btn-retour-haut {
+  position: fixed;
+  right: clamp(1rem, 3vw, 2rem);
+  bottom: clamp(1rem, 3vw, 2rem);
+  z-index: 1500;
+  width: 64px; height: 64px;
+  display: grid; place-items: center;
+  padding: 0; border: none; cursor: pointer;
+  background: transparent; border-radius: 50%;
+  opacity: 0; visibility: hidden;
+  transform: translateY(26px) scale(.8);
+  transition: opacity .45s ease,
+              transform .45s cubic-bezier(.2,.9,.3,1.5),
+              visibility .45s;
+}
+.btn-retour-haut.visible { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
+
+.brh-halo {
+  position: absolute; inset: -6px; z-index: 0;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, var(--or-faible), transparent 70%);
+  animation: brhPulse 2.4s ease-in-out infinite;
+}
+@keyframes brhPulse { 0%,100% { transform: scale(1); opacity: .65; } 50% { transform: scale(1.3); opacity: 0; } }
+
+.brh-anneau {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%;
+  transform: rotate(-90deg); transform-origin: center; pointer-events: none;
+}
+.brh-anneau-fond { stroke: var(--bordure); }
+.brh-anneau-prog { stroke: var(--or); filter: drop-shadow(0 0 4px var(--or-faible)); transition: stroke-dashoffset .12s linear; }
+
+.brh-disque {
+  position: absolute; inset: 8px; z-index: 2;
+  border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background:
+    radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--or) 65%, #fff 35%), transparent 55%),
+    linear-gradient(150deg, var(--or), var(--or-fort) 60%, var(--bordure-forte));
+  box-shadow: 0 8px 24px rgba(0,0,0,.45), 0 0 0 1px var(--bordure-forte) inset, 0 0 18px var(--or-faible);
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+.brh-disque::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 50%, transparent 68%);
+  transform: translateX(-130%); transition: transform .6s ease;
+}
+.btn-retour-haut:hover .brh-disque::after { transform: translateX(130%); }
+
+.brh-fleche {
+  position: relative; z-index: 3; font-size: 1.35rem; line-height: 1; color: #0D0D0D;
+  filter: drop-shadow(0 1px 0 rgba(255,255,255,.45)); animation: brhRebond 1.8s ease-in-out infinite;
+}
+@keyframes brhRebond { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+.btn-retour-haut:hover .brh-disque {
+  transform: scale(1.07);
+  box-shadow: 0 12px 32px rgba(0,0,0,.5), 0 0 0 1px var(--bordure-forte) inset, 0 0 32px var(--or);
+}
+.btn-retour-haut:active .brh-disque { transform: scale(.93); }
+
+.btn-retour-haut.arrive .brh-disque { animation: brhArrive .7s ease; }
+@keyframes brhArrive {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.2); box-shadow: 0 0 46px var(--or), 0 0 0 1px var(--bordure-forte) inset; }
+  100% { transform: scale(1); }
+}
+.btn-retour-haut:focus-visible { outline: 3px solid var(--bordure-forte); outline-offset: 4px; border-radius: 50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .brh-halo, .brh-fleche, .brh-disque::after { animation: none !important; transition: none !important; }
+  .btn-retour-haut { transform: none; transition: opacity .2s ease, visibility .2s; }
+  .btn-retour-haut.visible { transform: none; }
+}
+
+[hidden] { display: none !important; }
+
+/* Titre lu par les lecteurs d'écran mais masqué visuellement (plan du document) */
+.visually-hidden-title {
+  position: absolute !important;
+  width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+@media (max-width: 560px) {
+  .panneau { padding: 1.5rem 1.2rem; }
+  .barre-droite { gap: .5rem; }
+  .horloge-pill { display: none; }
+}
+
+/* ============================================
+      MÉTÉO TEMPS RÉEL — Barre de navigation
+=============================================== */
+
+    .weather-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      padding: 0.38rem 0.9rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 100px;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: default;
+      user-select: none;
+      transition: all var(--transition);
+      position: relative;
+      overflow: hidden;
+      min-width: 88px;
+    }
+
+    /* Shimmer de fond au survol */
+    .weather-pill::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(6, 182, 212, 0.1) 0%,
+        transparent 100%
+      );
+      opacity: 0;
+      transition: opacity var(--transition);
+      border-radius: inherit;
+    }
+    .weather-pill:hover::before { opacity: 1; }
+
+    .weather-pill:hover {
+      border-color: rgba(6, 182, 212, 0.5);
+      color: var(--ps-cyan);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(6, 182, 212, 0.22);
+    }
+
+    /* Icône météo (emoji) */
+    .weather-icon {
+      font-size: 1.05rem;
+      line-height: 1;
+      display: inline-block;
+      transition: transform 0.3s ease;
+    }
+    .weather-pill:hover .weather-icon { transform: scale(1.25); }
+
+    /* Température */
+    .weather-temp {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--ps-cyan);
+      min-width: 34px;
+      text-align: right;
+    }
+
+    /* Ville */
+    .weather-city {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      max-width: 88px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Point vert "live" — clignote quand les données sont à jour */
+    .weather-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ps-green);
+      box-shadow: 0 0 5px var(--ps-green);
+      flex-shrink: 0;
+      animation: liveBlink 2.4s ease-in-out infinite;
+      will-change: opacity;
+    }
+
+    @keyframes liveBlink {
+      0%, 100% { opacity: 1;   }
+      50%       { opacity: 0.2; }
+    }
+
+    /* État chargement — pulser le texte */
+    .weather-loading .weather-temp,
+    .weather-loading .weather-city {
+      animation: weatherPulse 1.3s ease-in-out infinite;
+      will-change: opacity;
+    }
+    .weather-loading .weather-live-dot { display: none; }
+
+    @keyframes weatherPulse {
+      0%, 100% { opacity: 0.35; }
+      50%       { opacity: 1;    }
+    }
+
+    /* État erreur */
+    .weather-error {
+      opacity: 0.5;
+      cursor: help;
+    }
+    .weather-error:hover { transform: none; box-shadow: none; }
+    .weather-error .weather-live-dot { display: none; }
+
+    /* Responsive — tablette : masquer la ville */
+    @media (max-width: 1199px) {
+      .weather-city { display: none; }
+      .weather-pill { min-width: unset; }
+    }
+
+    /* Mobile — dans le menu déroulant : ré-afficher la ville */
+    @media (max-width: 991px) {
+      .weather-city  { display: inline; }
+      .weather-pill  { margin-top: 0.25rem; margin-bottom: 0.25rem; }
+    }
+
+    /* Très petits écrans : icône + température seulement */
+    @media (max-width: 360px) {
+      .weather-city { display: none; }
+    }
+
+    /* Thème clair */
+    [data-bs-theme="light"] .weather-temp { color: var(--ps-blue-deep); }
+    [data-bs-theme="light"] .weather-pill:hover {
+      border-color: rgba(6, 182, 212, 0.45);
+      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.15);
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .weather-live-dot,
+      .weather-loading .weather-temp,
+      .weather-loading .weather-city { animation: none !important; }
+    }
+
+
+    /* ============================================
+      MÉTÉO TEMPS RÉEL — Barre de navigation
+    ============================================ */
+</style>
+
+</head>
+
+<body>
+
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
+
+<!-- ============================================================ EN-TÊTE ============================================================ -->
+<header class="barre">
+  <div class="barre-inner">
+    <div class="marque">
+      <span class="pastille" aria-hidden="true">83</span>
+      <span class="marque-txt">
+        <strong>MODE 83</strong>
+        <span>Quiz final TSSR — Diagnostic système</span>
+      </span>
+    </div>
+    <div class="barre-droite">
+      <span class="horloge-pill" aria-hidden="true">
+        <span class="point"></span>
+        <time id="horloge">--:--:--</time>
+      </span>
+      <!-- ═══ MÉTÉO TEMPS RÉEL ═══ -->
+          <div class="weather-pill ms-lg-2 me-lg-1"
+              id="weatherPill"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              aria-label="Chargement de la météo…"
+              title="Localisation en cours…">
+            <span class="weather-icon" id="weatherIcon" aria-hidden="true">🌡️</span>
+            <span class="weather-temp"     id="weatherTemp">--°</span>
+            <span class="weather-city"     id="weatherCity">Localisation…</span>
+            <span class="weather-live-dot" id="weatherLiveDot" aria-hidden="true"></span>
+          </div>
+          <!-- ═══ MÉTÉO TEMPS RÉEL ═══ -->
+      <button class="bascule" id="bascule-theme" type="button" aria-pressed="false">
+        <span class="ico" aria-hidden="true" id="ico-theme">☀️</span>
+        <span id="lbl-theme">Mode clair</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================ HÉRO ============================================================ -->
+<section class="hero" aria-labelledby="titre-principal">
+  <div class="hero-inner">
+    <span class="eyebrow">Validation des acquis · PowerShell 5.1</span>
+    <h1 id="titre-principal">Quiz — <span class="or">Outil de diagnostic système</span></h1>
+    <p class="lede">30 questions pour valider votre compréhension de l'outil de diagnostic Windows construit en PowerShell, de la première variable jusqu'à l'export Excel et la compilation en <code>.exe</code>.</p>
+    <ul class="hero-faits">
+      <li><b>30</b>&nbsp;questions</li>
+      <li>Seuil&nbsp;: <b>70&nbsp;%</b> de bonnes réponses</li>
+      <li>Correction <b>immédiate</b> après chaque réponse</li>
+      <li>Résultat <b>nominatif</b> en PDF</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================ CONTENU ============================================================ -->
+<main id="contenu">
+
+  <!-- ÉCRAN 1 : ACCUEIL / SAISIE DU NOM -->
+  <section class="panneau" id="ecran-accueil" aria-labelledby="t-accueil">
+    <h2 id="t-accueil">Avant de commencer</h2>
+    <p class="sous">Saisissez votre nom complet. <br> Il figurera sur votre attestation de résultat à transmettre à votre formateur sur TEAMS.</p>
+
+    <div class="champ">
+      <label for="nom-stagiaire" style="cursor: pointer;">Nom complet du stagiaire *</label>
+      <input type="text" id="nom-stagiaire" name="nom-stagiaire" autocomplete="name"
+            placeholder="Exemple : Jean-Claude Lugo" maxlength="60"
+            aria-describedby="aide-nom err-nom">
+      <p class="aide-champ" id="aide-nom">Prénom et nom, tels qu'ils doivent apparaître sur le document.</p>
+      <p class="erreur-champ" id="err-nom" role="alert">Merci d'indiquer votre prénom et votre nom pour démarrer.</p>
+    </div>
+
+    <button class="btn-or" id="btn-demarrer" type="button" title="Cliquez ici pour commencer le quiz">
+      Démarrer le quiz maintenant <span aria-hidden="true">▶️</span>
+    </button>
+  </section>
+
+  <!-- ÉCRAN 2 : QUIZ -->
+  <section class="panneau" id="ecran-quiz" aria-labelledby="t-quiz" hidden>
+    <h2 id="t-quiz" class="visually-hidden-title">Questionnaire</h2>
+
+    <div class="quiz-tete">
+      <span class="quiz-compteur">Question <b id="num-question">1</b> / 30</span>
+      <span class="quiz-phase" id="etiquette-phase">Phase 0</span>
+    </div>
+
+    <div class="progress-piste" role="progressbar" aria-label="Progression du quiz"
+         aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" id="progressbar">
+      <div class="progress-jauge" id="jauge"></div>
+    </div>
+
+    <h3 class="question-txt" id="texte-question">…</h3>
+
+    <ul class="options" id="liste-options"></ul>
+
+    <div class="feedback" id="feedback" role="status" aria-live="polite">
+      <p class="feedback-titre" id="feedback-titre"></p>
+      <p class="feedback-txt" id="feedback-txt"></p>
+      <p class="feedback-ref" id="feedback-ref"></p>
+    </div>
+
+    <div class="quiz-pied">
+      <button class="btn-or" id="btn-suivant" type="button" disabled>Question suivante <span aria-hidden="true">⏭️</span></button>
+    </div>
+  </section>
+
+  <!-- ÉCRAN 3 : RÉSULTAT -->
+  <section class="panneau" id="ecran-resultat" aria-labelledby="t-resultat" hidden>
+    <h2 id="t-resultat" class="centre">Votre résultat</h2>
+    <p class="sous centre" id="resultat-stagiaire">—</p>
+
+    <div class="score-cercle" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <circle class="score-fond" cx="100" cy="100" r="86" fill="none" stroke-width="16"></circle>
+        <circle class="score-prog" id="score-prog" cx="100" cy="100" r="86" fill="none" stroke-width="16"></circle>
+      </svg>
+      <div class="score-centre">
+        <span class="pct" id="score-pct">0 %</span>
+        <span class="frac" id="score-frac">0 / 30</span>
+      </div>
+    </div>
+
+    <p class="verdict" id="verdict">—</p>
+    <div class="centre"><span class="verdict-chip" id="verdict-chip">—</span></div>
+
+    <p class="appreciation" id="appreciation">—</p>
+
+    <div class="bloc-revoir" id="bloc-revoir">
+      <h3>Points à revoir dans le<a href="https://pythonman83.github.io/construction-pas-a-pas-outil-excel/" target="_blank">pas à pas de construction</a> </h3>
+      <p class="sous" id="revoir-intro" style="margin-bottom:.4rem;">Reprenez ces phases du guide pour consolider les notions manquées&nbsp;:</p>
+      <ul class="liste-revoir" id="liste-revoir"></ul>
+      <div class="revoir-ok" id="revoir-parfait" hidden>
+        <span aria-hidden="true">✓</span>
+        <span>Aucune notion à revoir&nbsp;: vous maîtrisez l'ensemble des phases de construction. Bravo&nbsp;!</span>
+      </div>
+    </div>
+
+    <div class="actions-resultat">
+      <button class="btn-or" id="btn-pdf" type="button">⬇️ Télécharger mon résultat (PDF)</button>
+      <button class="btn-vide" id="btn-recommencer" type="button">↻ Recommencer le quiz</button>
+    </div>
+
+    <p class="rappel-teams">
+      Envoyez ce PDF à votre formateur sur <b>TEAMS</b>, à l'adresse&nbsp;:
+      <span class="mail">jeanclaude.lugo@mode83.onmicrosoft.com</span>
+    </p>
+  </section>
+
+</main>
+
+<!-- ============================================================ PIED ============================================================ -->
+<footer class="pied">
+  <p>Centre de formation <b><a href="https://mode83.net/site/" target="_blank">MODE 83</a></b> — Draguignan · Titre professionnel TSSR<br>
+  Quiz pédagogique sur l'outil de diagnostic Windows en PowerShell 5.1. <script>document.write(new Date().getFullYear())</script></span></p>
+</footer>
+
+<!-- ============================================================ BOUTON RETOUR HAUT ============================================================ -->
+<button id="btnRetourHaut" class="btn-retour-haut" type="button"
+        aria-label="Revenir en haut de la page" title="Revenir en haut">
+  <span class="brh-halo" aria-hidden="true"></span>
+  <svg class="brh-anneau" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <circle class="brh-anneau-fond" cx="32" cy="32" r="26" fill="none" stroke-width="3"></circle>
+    <circle id="btnRetourHautRing" class="brh-anneau-prog" cx="32" cy="32" r="26" fill="none" stroke-width="3" stroke-linecap="round"></circle>
+  </svg>
+  <span class="brh-disque" aria-hidden="true"><span class="brh-fleche">▲</span></span>
+</button>
+
+<script>
+/* ============================================================
+  1) BASCULE DE THÈME (clair / sombre)
+=============================================================== */
+(function () {
+  'use strict';
+  let racine = document.documentElement;
+  let btn = document.getElementById('bascule-theme');
+  let ico = document.getElementById('ico-theme');
+  let lbl = document.getElementById('lbl-theme');
+
+  function applique(theme) {
+    racine.setAttribute('data-theme', theme);
+    let sombre = (theme === 'dark');
+    ico.textContent = sombre ? '☀️' : '🌙';
+    lbl.textContent = sombre ? 'Mode clair' : 'Mode sombre';
+    btn.setAttribute('aria-pressed', sombre ? 'false' : 'true');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', sombre ? '#0D0D0D' : '#F4EFDF');
+  }
+  applique('dark');
+  btn.addEventListener('click', function () {
+    applique(racine.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+})();
+
+/* ============================================================
+  2) HORLOGE TEMPS RÉEL (format français)
+=============================================================== */
+(function () {
+  'use strict';
+  let el = document.getElementById('horloge');
+  if (!el) return;
+  function tic() {
+    el.textContent = new Date().toLocaleTimeString('fr-FR');
+  }
+  tic();
+  setInterval(tic, 1000);
+})();
+
+/* ============================================================
+  3) DONNÉES DU QUIZ — 30 questions
+  Chaque question référence sa phase du pas à pas (champ "phase").
+  bonne = index (0..3) de la bonne réponse dans "options".
+=============================================================== */
+let PHASES = {
+  0: "Phase 0 — Préparer le terrain (console, politique d'exécution, fichier .ps1)",
+  1: "Phase 1 — Les couleurs du thème (les variables)",
+  2: "Phase 2 — Les fonctions d'affichage (function, Write-Host, ReadKey)",
+  3: "Phase 3 — Premières informations système (Get-CimInstance, $env:, /1GB)",
+  4: "Phase 4 — Les tableaux : disque et processus (pipeline, Sort-Object, propriétés calculées)",
+  5: "Phase 5 — Le menu interactif (switch, do/while, Read-Host)",
+  6: "Phase 6 — Tous les autres diagnostics (try/catch, Where-Object, Test-Connection)",
+  7: "Phase 7 — Reprise & message de remerciement (boucle externe, Clear-Host)",
+  8: "Phase 8 — L'export Excel premium (OpenXML, UTF-8 sans BOM, ZIP/XML)",
+  9: "Phase 9 — Compiler l'outil en .exe (ps2exe)"
+};
+/* Libellé court pour l'étiquette de l'écran de quiz */
+let PHASE_COURT = {
+  0:"Phase 0",1:"Phase 1",2:"Phase 2",3:"Phase 3",4:"Phase 4",
+  5:"Phase 5",6:"Phase 6",7:"Phase 7",8:"Phase 8",9:"Phase 9"
+};
+
+let QUESTIONS = [
+  /* ---------- Phase 0 ---------- */
+  { phase:0,
+    q:"Quelle extension de fichier porte le script PowerShell de l'outil de diagnostic ?",
+    options:[".bat", ".ps1", ".cmd", ".vbs"], bonne:1,
+    exp:"Un script Windows PowerShell se nomme avec l'extension .ps1 (ici Diagnostic-TSSR.ps1)." },
+  { phase:0,
+    q:"Au lancement en ligne de commande, quel paramètre permet de contourner la politique d'exécution pour lancer le script ?",
+    options:["-NoProfile", "-Force", "-ExecutionPolicy Bypass", "-RunAsAdmin"], bonne:2,
+    exp:"powershell -ExecutionPolicy Bypass -File .\\Diagnostic-TSSR.ps1 autorise l'exécution pour ce lancement précis." },
+  { phase:0,
+    q:"Quelle cmdlet autorise durablement l'exécution des scripts locaux signés ou créés par l'utilisateur ?",
+    options:["Set-ExecutionPolicy RemoteSigned", "Enable-Script", "Allow-PowerShell", "Grant-Execution"], bonne:0,
+    exp:"Set-ExecutionPolicy RemoteSigned (en administrateur) débloque durablement l'exécution des scripts locaux." },
+
+  /* ---------- Phase 1 ---------- */
+  { phase:1,
+    q:"Dans le script, $CTitre = \"Yellow\" définit la couleur des titres. De quel élément PowerShell s'agit-il ?",
+    options:["Une fonction", "Une variable", "Un module", "Un paramètre"], bonne:1,
+    exp:"Un nom précédé du symbole $ désigne une variable : elle mémorise une valeur réutilisable, ici un nom de couleur." },
+  { phase:1,
+    q:"Quelle variable de couleur est utilisée pour les messages d'alerte et d'échec ?",
+    options:["$COk = \"Green\"", "$CAlerte = \"Red\"", "$CTitre = \"Yellow\"", "$CTexte = \"Gray\""], bonne:1,
+    exp:"$CAlerte vaut \"Red\" : c'est la couleur des erreurs (cible injoignable, droits insuffisants, etc.)." },
+  { phase:1,
+    q:"Quel symbole, placé devant un nom, indique à PowerShell qu'il s'agit d'une variable ?",
+    options:["#", "@", "$", "%"], bonne:2,
+    exp:"Le symbole $ (dollar) introduit toujours une variable, par exemple $CTexte, $CBordure ou $env:COMPUTERNAME." },
+
+  /* ---------- Phase 2 ---------- */
+  { phase:2,
+    q:"Quelle commande affiche du texte en couleur dans la console ?",
+    options:["Write-Output", "Write-Host", "Echo-Color", "Show-Text"], bonne:1,
+    exp:"Write-Host affiche du texte et accepte le paramètre -ForegroundColor pour la couleur." },
+  { phase:2,
+    q:"La fonction Wait-Pause attend l'appui d'une touche. Quelle instruction reste compatible avec un .exe compilé (ps2exe) ?",
+    options:["pause", "Read-Host", "[System.Console]::ReadKey($true)", "Start-Sleep"], bonne:2,
+    exp:"[System.Console]::ReadKey($true) attend une touche sans l'afficher et fonctionne aussi dans l'exécutable compilé." },
+  { phase:2,
+    q:"À quoi sert le mot-clé function en PowerShell ?",
+    options:["À répéter une action en boucle", "À définir un bloc de code nommé et réutilisable", "À importer un module externe", "À filtrer une liste"], bonne:1,
+    exp:"function crée un bloc nommé (ex. Show-Banner, Show-Entete) que l'on peut rappeler autant de fois que nécessaire." },
+
+  /* ---------- Phase 3 ---------- */
+  { phase:3,
+    q:"Quelle commande récupère les informations du système d'exploitation (nom, version, RAM totale) ?",
+    options:["Get-Process", "Get-CimInstance Win32_OperatingSystem", "Get-Service", "Get-OSInfo"], bonne:1,
+    exp:"Get-CimInstance interroge WMI ; la classe Win32_OperatingSystem fournit Caption, Version, LastBootUpTime, etc." },
+  { phase:3,
+    q:"Comment afficher le nom de la machine (poste) dans le script ?",
+    options:["$env:COMPUTERNAME", "$machine", "Get-Name", "$hostname"], bonne:0,
+    exp:"$env:COMPUTERNAME lit la variable d'environnement contenant le nom du poste." },
+  { phase:3,
+    q:"Pour convertir une quantité de mémoire exprimée en octets vers des Go, par quoi divise-t-on la valeur ?",
+    options:["1KB", "1MB", "1GB", "1000"], bonne:2,
+    exp:"PowerShell connaît les raccourcis 1KB, 1MB, 1GB. Diviser des octets par 1GB donne la valeur en gigaoctets." },
+
+  /* ---------- Phase 4 ---------- */
+  { phase:4,
+    q:"À quoi sert le caractère | (la barre verticale, ou « pipe ») ?",
+    options:["À commenter une ligne", "À passer le résultat d'une commande à la commande suivante", "À additionner deux nombres", "À terminer le script"], bonne:1,
+    exp:"Le pipe enchaîne les commandes : la sortie de la première devient l'entrée de la suivante (Get-Process | Sort-Object …)." },
+  { phase:4,
+    q:"Quelle commande trie les processus du plus gros au plus petit consommateur de mémoire ?",
+    options:["Order-By Memory", "Sort-Object WorkingSet -Descending", "Group-Object WorkingSet", "Filter-Process -Top"], bonne:1,
+    exp:"Sort-Object WorkingSet -Descending trie par mémoire de travail décroissante ; -Descending inverse l'ordre." },
+  { phase:4,
+    q:"Dans une propriété calculée @{ N = \"Mem(Mo)\"; E = { … } }, que représentent N et E ?",
+    options:["N = Nombre, E = Erreur", "N = Name (nom de colonne), E = Expression (le calcul)", "N = Null, E = Echo", "N = New, E = End"], bonne:1,
+    exp:"N (Name) nomme la colonne affichée et E (Expression) contient le calcul, par exemple $_.WorkingSet / 1MB." },
+
+  /* ---------- Phase 5 ---------- */
+  { phase:5,
+    q:"Quelle commande lit la saisie clavier de l'utilisateur dans le menu ?",
+    options:["Read-Host", "Get-Input", "Console-Read", "Input-Box"], bonne:0,
+    exp:"Read-Host affiche une invite et renvoie le texte saisi : $choix = Read-Host \" Votre choix\"." },
+  { phase:5,
+    q:"Quelle instruction aiguille le choix de l'utilisateur vers la bonne fonction de diagnostic ?",
+    options:["foreach", "while", "switch", "try"], bonne:2,
+    exp:"switch ($choix) { \"1\" { Show-Infos } … } compare la saisie à chaque cas et lance la fonction correspondante." },
+  { phase:5,
+    q:"La boucle do { … } while ($choix -ne \"Q\") se répète tant que :",
+    options:["l'utilisateur tape Q", "le choix est différent de \"Q\"", "elle ne s'exécute qu'une seule fois", "jamais, c'est une erreur"], bonne:1,
+    exp:"-ne signifie « différent de » : la boucle continue tant que $choix n'est pas \"Q\", donc jusqu'à ce qu'on quitte." },
+
+  /* ---------- Phase 6 ---------- */
+  { phase:6,
+    q:"Quel bloc protège une opération risquée (cible injoignable, droits insuffisants) pour éviter le plantage ?",
+    options:["try / catch", "do / while", "switch", "for"], bonne:0,
+    exp:"try { … } catch { … } exécute le code risqué ; en cas d'erreur, le bloc catch affiche un message propre." },
+  { phase:6,
+    q:"Quelle commande envoie des pings vers une cible pour tester la connectivité ?",
+    options:["Send-Ping", "Test-Connection", "Get-Ping", "Ping-Host"], bonne:1,
+    exp:"Test-Connection -ComputerName $cible -Count 4 envoie quatre pings et renvoie les temps de réponse." },
+  { phase:6,
+    q:"Quelle commande FILTRE une liste pour ne conserver que certains éléments (ex. les services en cours d'exécution) ?",
+    options:["Select-Object", "Sort-Object", "Where-Object", "Format-Table"], bonne:2,
+    exp:"Where-Object { $_.Status -eq \"Running\" } ne garde que les éléments qui remplissent la condition." },
+
+  /* ---------- Phase 7 ---------- */
+  { phase:7,
+    q:"À quoi sert la boucle externe do { … } while ($refaire -eq \"O\") ajoutée autour du menu ?",
+    options:["À exporter automatiquement en Excel", "À refaire un diagnostic complet tant que l'utilisateur répond « O » (Oui)", "À compiler le script en .exe", "À quitter immédiatement l'outil"], bonne:1,
+    exp:"Cette boucle relance tout le menu si l'utilisateur répond Oui à « refaire un diagnostic complet ? »." },
+  { phase:7,
+    q:"Que fait la commande Clear-Host, utilisée notamment dans le message de remerciement ?",
+    options:["Elle ferme la fenêtre", "Elle efface l'écran de la console", "Elle supprime un fichier", "Elle vide une variable"], bonne:1,
+    exp:"Clear-Host nettoie l'affichage de la console pour repartir sur un écran propre et centré." },
+  { phase:7,
+    q:"La fonction utilitaire Get-LigneCentree sert à :",
+    options:["centrer un texte dans une largeur donnée pour l'encadré final", "trier les lignes par ordre alphabétique", "convertir un texte en majuscules", "compter le nombre de lignes"], bonne:0,
+    exp:"Elle calcule les espaces à gauche et à droite pour centrer le texte du beau message « MERCI ! »." },
+
+  /* ---------- Phase 8 ---------- */
+  { phase:8,
+    q:"Comment le module d'export génère-t-il un vrai fichier .xlsx ?",
+    options:["En pilotant Microsoft Excel installé", "Nativement, sans Excel ni module externe, au format OpenXML", "Avec le module ImportExcel à installer", "En renommant un fichier .csv en .xlsx"], bonne:1,
+    exp:"L'export écrit directement l'OpenXML (XML + ZIP) avec les classes .NET natives : aucun Excel, aucun module requis." },
+  { phase:8,
+    q:"Pour que les accents (é, è, à, ç…) s'affichent correctement dans Excel, en quel encodage le contenu est-il écrit ?",
+    options:["ANSI", "UTF-16", "UTF-8 AVEC BOM", "UTF-8 SANS BOM"], bonne:3,
+    exp:"L'OpenXML attend de l'UTF-8 sans BOM ; le script utilise New-Object System.Text.UTF8Encoding($false) pour cela." },
+  { phase:8,
+    q:"Un fichier .xlsx est en réalité :",
+    options:["un simple fichier texte", "une archive ZIP contenant des fichiers XML", "une image", "une base de données"], bonne:1,
+    exp:"Un .xlsx est une archive ZIP renfermant des parties XML ([Content_Types].xml, workbook.xml, sheet1.xml, styles.xml…)." },
+
+  /* ---------- Phase 9 ---------- */
+  { phase:9,
+    q:"À quoi sert l'outil ps2exe ?",
+    options:["À compiler un script .ps1 en exécutable .exe", "À installer PowerShell", "À ouvrir un fichier Excel", "À planifier une tâche"], bonne:0,
+    exp:"ps2exe transforme le script .ps1 en un fichier .exe autonome, plus simple à distribuer et à lancer." },
+  { phase:9,
+    q:"Quelle commande lance la compilation du script en exécutable ?",
+    options:["Compile-Script -Out .exe", "Invoke-ps2exe -inputFile .\\Diagnostic-TSSR-exe.ps1 -outputFile .\\Diagnostic-TSSR.exe", "Convert-ToExe Diagnostic-TSSR.ps1", "Build-PowerShell Diagnostic-TSSR.ps1"], bonne:1,
+    exp:"Invoke-ps2exe prend le fichier source (-inputFile) et produit l'exécutable (-outputFile)." },
+  { phase:9,
+    q:"Quel est l'intérêt principal de compiler l'outil en .exe ?",
+    options:["Rendre le code plus rapide à écrire", "Obtenir un programme autonome lançable par double-clic, sans gérer la politique d'exécution", "Supprimer les commentaires du code", "Réduire la taille de la RAM"], bonne:1,
+    exp:"Le .exe se lance d'un double-clic, sans avoir à autoriser l'exécution des scripts : pratique pour un utilisateur final." }
+];
+
+/* ============================================================
+  4) MOTEUR DU QUIZ
+   ============================================================ */
+(function () {
+  'use strict';
+
+  let SEUIL_REUSSITE = 0.70;          /* 70 % */
+  let TOTAL = QUESTIONS.length;       /* 30 */
+  let LETTRES = ['A', 'B', 'C', 'D'];
+
+  /* Écrans */
+  let ecranAccueil  = document.getElementById('ecran-accueil');
+  let ecranQuiz     = document.getElementById('ecran-quiz');
+  let ecranResultat = document.getElementById('ecran-resultat');
+
+  /* Accueil */
+  let champNom   = document.getElementById('nom-stagiaire');
+  let errNom     = document.getElementById('err-nom');
+  let btnDemarrer= document.getElementById('btn-demarrer');
+
+  /* Quiz */
+  let numQuestion   = document.getElementById('num-question');
+  let etiquettePhase= document.getElementById('etiquette-phase');
+  let jauge         = document.getElementById('jauge');
+  let progressbar   = document.getElementById('progressbar');
+  let texteQuestion = document.getElementById('texte-question');
+  let listeOptions  = document.getElementById('liste-options');
+  let feedback      = document.getElementById('feedback');
+  let feedbackTitre = document.getElementById('feedback-titre');
+  let feedbackTxt   = document.getElementById('feedback-txt');
+  let feedbackRef   = document.getElementById('feedback-ref');
+  let btnSuivant    = document.getElementById('btn-suivant');
+
+  /* Résultat */
+  let btnPdf        = document.getElementById('btn-pdf');
+  let btnRecommencer= document.getElementById('btn-recommencer');
+
+  /* État de la session */
+  let nomStagiaire = "";
+  let indexCourant = 0;
+  let score = 0;
+  let repondu = false;
+  let phasesEchouees = {};   /* { numeroPhase : nbErreurs } */
+
+  /* ---- Démarrage ---- */
+  function demarrer() {
+    let val = (champNom.value || "").trim().replace(/\s+/g, ' ');
+    /* Au moins deux mots (prénom + nom) */
+    if (val.length < 3 || val.split(' ').length < 2) {
+      errNom.style.display = 'block';
+      champNom.focus();
+      return;
+    }
+    errNom.style.display = 'none';
+    nomStagiaire = val;
+    indexCourant = 0;
+    score = 0;
+    phasesEchouees = {};
+    ecranAccueil.hidden = true;
+    ecranResultat.hidden = true;
+    ecranQuiz.hidden = false;
+    afficheQuestion();
+    ecranQuiz.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---- Affiche la question courante ---- */
+  function afficheQuestion() {
+    repondu = false;
+    let item = QUESTIONS[indexCourant];
+
+    numQuestion.textContent = (indexCourant + 1);
+    etiquettePhase.textContent = PHASE_COURT[item.phase];
+    texteQuestion.textContent = item.q;
+
+    /* Progression */
+    let pct = (indexCourant / TOTAL) * 100;
+    jauge.style.width = pct + '%';
+    progressbar.setAttribute('aria-valuenow', indexCourant);
+
+    /* Options */
+    listeOptions.innerHTML = '';
+    item.options.forEach(function (texte, i) {
+      let li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option-btn';
+      btn.setAttribute('data-index', i);
+      btn.innerHTML =
+        '<span class="option-lettre" aria-hidden="true">' + LETTRES[i] + '</span>' +
+        '<span class="option-txt">' + echappe(texte) + '</span>' +
+        '<span class="option-marque" aria-hidden="true"></span>';
+      btn.addEventListener('click', function () { repond(i); });
+      li.appendChild(btn);
+      listeOptions.appendChild(li);
+    });
+
+    /* Réinitialise le retour et le bouton suivant */
+    feedback.className = 'feedback';
+    feedbackTitre.textContent = '';
+    feedbackTxt.textContent = '';
+    feedbackRef.innerHTML = '';
+    btnSuivant.disabled = true;
+    btnSuivant.textContent = (indexCourant === TOTAL - 1) ? 'Voir mon résultat →' : 'Question suivante →';
+  }
+
+  /* ---- Traite la réponse + correction IMMÉDIATE ---- */
+  function repond(choix) {
+    if (repondu) return;
+    repondu = true;
+
+    let item = QUESTIONS[indexCourant];
+    let boutons = listeOptions.querySelectorAll('.option-btn');
+    let correct = (choix === item.bonne);
+
+    boutons.forEach(function (b, i) {
+      b.disabled = true;
+      let marque = b.querySelector('.option-marque');
+      if (i === item.bonne) {
+        b.classList.add('correcte');
+        marque.textContent = '✓';
+      }
+      if (i === choix && !correct) {
+        b.classList.add('fausse');
+        marque.textContent = '✗';
+      }
+    });
+
+    if (correct) {
+      score++;
+      feedback.className = 'feedback montre bon';
+      feedbackTitre.innerHTML = '<span aria-hidden="true">✓</span> Bonne réponse';
+    } else {
+      /* Comptabilise l'erreur sur la phase concernée */
+      phasesEchouees[item.phase] = (phasesEchouees[item.phase] || 0) + 1;
+      feedback.className = 'feedback montre mauvais';
+      let bonneLettre = LETTRES[item.bonne];
+      feedbackTitre.innerHTML = '<span aria-hidden="true">✗</span> Réponse incorrecte — la bonne réponse était ' + bonneLettre;
+    }
+    feedbackTxt.textContent = item.exp;
+    feedbackRef.innerHTML = 'À revoir si besoin&nbsp;: <b>' + PHASE_COURT[item.phase] + '</b> du pas à pas de construction.';
+
+    btnSuivant.disabled = false;
+    btnSuivant.focus();
+  }
+
+  /* ---- Passe à la question suivante ou au résultat ---- */
+  function suivant() {
+    if (!repondu) return;
+    if (indexCourant < TOTAL - 1) {
+      indexCourant++;
+      afficheQuestion();
+      ecranQuiz.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      afficheResultat();
+    }
+  }
+
+  /* ---- Écran de résultat ---- */
+  function afficheResultat() {
+    jauge.style.width = '100%';
+    progressbar.setAttribute('aria-valuenow', TOTAL);
+
+    let pct = Math.round((score / TOTAL) * 100);
+    let reussi = (score / TOTAL) >= SEUIL_REUSSITE;
+
+    ecranQuiz.hidden = true;
+    ecranResultat.hidden = false;
+
+    document.getElementById('resultat-stagiaire').textContent =
+      nomStagiaire + ' · ' + dateFrancaise();
+
+    /* Anneau de score */
+    let prog = document.getElementById('score-prog');
+    let r = 86, circ = 2 * Math.PI * r;
+    prog.style.strokeDasharray = circ.toFixed(2);
+    prog.style.strokeDashoffset = circ.toFixed(2);
+    prog.style.stroke = reussi ? 'var(--ok)' : 'var(--alerte)';
+    document.getElementById('score-pct').textContent = pct + ' %';
+    document.getElementById('score-frac').textContent = score + ' / ' + TOTAL;
+    /* Animation de remplissage */
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        prog.style.strokeDashoffset = (circ * (1 - score / TOTAL)).toFixed(2);
+      });
+    });
+
+    /* Verdict + appréciation */
+    let verdict = document.getElementById('verdict');
+    let chip = document.getElementById('verdict-chip');
+    let appr = document.getElementById('appreciation');
+
+    if (reussi) {
+      verdict.textContent = 'Quiz réussi';
+      verdict.className = 'verdict reussi';
+      chip.textContent = '✓ Acquis — seuil de 70 % atteint';
+      chip.className = 'verdict-chip reussi';
+    } else {
+      verdict.textContent = 'Quiz non validé';
+      verdict.className = 'verdict echoue';
+      chip.textContent = '✗ Non acquis — seuil de 70 % non atteint';
+      chip.className = 'verdict-chip echoue';
+    }
+    appr.textContent = appreciationTexte(pct);
+
+    /* Points à revoir : phases avec au moins une erreur */
+    let liste = document.getElementById('liste-revoir');
+    let parfait = document.getElementById('revoir-parfait');
+    let intro = document.getElementById('revoir-intro');
+    liste.innerHTML = '';
+
+    let numerosPhases = Object.keys(phasesEchouees)
+      .map(Number).sort(function (a, b) { return a - b; });
+
+    if (numerosPhases.length === 0) {
+      liste.hidden = true;
+      intro.hidden = true;
+      parfait.hidden = false;
+    } else {
+      liste.hidden = false;
+      intro.hidden = false;
+      parfait.hidden = true;
+      numerosPhases.forEach(function (p) {
+        let li = document.createElement('li');
+        li.innerHTML =
+          '<span class="puce" aria-hidden="true">P' + p + '</span>' +
+          '<span>' + echappe(PHASES[p]) +
+          ' <em>(' + phasesEchouees[p] + ' question' + (phasesEchouees[p] > 1 ? 's' : '') + ' à retravailler)</em></span>';
+        liste.appendChild(li);
+      });
+    }
+
+    ecranResultat.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---- Appréciation selon le pourcentage ---- */
+  function appreciationTexte(pct) {
+    if (pct === 100) return "Score parfait. Vous maîtrisez l'outil de diagnostic dans son intégralité, de la première variable à la compilation en .exe. Excellent travail.";
+    if (pct >= 90)  return "Très bon résultat. Vos connaissances sont solides ; quelques détails à consolider pour viser le sans-faute.";
+    if (pct >= 80)  return "Bon résultat. Les notions clés sont acquises ; reprenez les phases ci-dessous pour gagner encore en assurance.";
+    if (pct >= 70)  return "Résultat satisfaisant : le seuil de validation est atteint. Retravaillez les phases indiquées pour renforcer les points fragiles.";
+    if (pct >= 50)  return "Résultat insuffisant pour valider le quiz. Les bases sont là, mais plusieurs notions doivent être revues avant un nouvel essai.";
+    return "Résultat très insuffisant. Reprenez calmement le pas à pas de construction, phase par phase, puis retentez le quiz.";
+  }
+
+  /* ---- Outils ---- */
+  function echappe(s) {
+    let d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+  function dateFrancaise() {
+    return new Date().toLocaleDateString('fr-FR', {
+      day: '2-digit', month: 'long', year: 'numeric'
+    });
+  }
+
+  /* ---- Branchements ---- */
+  btnDemarrer.addEventListener('click', demarrer);
+  champNom.addEventListener('keydown', function (e) { if (e.key === 'Enter') demarrer(); });
+  champNom.addEventListener('input', function () { if (errNom.style.display === 'block') errNom.style.display = 'none'; });
+  btnSuivant.addEventListener('click', suivant);
+  btnRecommencer.addEventListener('click', function () {
+    ecranResultat.hidden = true;
+    ecranAccueil.hidden = false;
+    champNom.value = nomStagiaire;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    champNom.focus();
+  });
+
+  /* ---- Export PDF : exposé pour le module PDF ci-dessous ---- */
+  btnPdf.addEventListener('click', function () {
+    let pct = Math.round((score / TOTAL) * 100);
+    let reussi = (score / TOTAL) >= SEUIL_REUSSITE;
+    let numerosPhases = Object.keys(phasesEchouees).map(Number).sort(function (a, b) { return a - b; });
+    window.genererPdfResultat({
+      nom: nomStagiaire,
+      score: score,
+      total: TOTAL,
+      pct: pct,
+      reussi: reussi,
+      appreciation: appreciationTexte(pct),
+      phases: numerosPhases,
+      detailPhases: phasesEchouees,
+      date: dateFrancaise()
+    });
+  });
+})();
+
+/* ============================================================
+  5) GÉNÉRATION DU PDF NOMINATIF (jsPDF, vectoriel)
+  Mise en page A4, une seule page, sans débordement,
+  texte net et lisible (basse vision).
+=============================================================== */
+window.genererPdfResultat = function (data) {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    alert("La bibliothèque PDF n'est pas encore chargée. Patientez une seconde et réessayez.");
+    return;
+  }
+  let jsPDF = window.jspdf.jsPDF;
+  let doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+  /* Palette (toujours la version « parchemin/obsidienne » lisible à l'impression) */
+  let OBSI = [13, 13, 13];
+  let OR   = [201, 162, 39];
+  let OR_F = [110, 86, 8];
+  let TXT  = [28, 27, 23];
+  let DOUX = [74, 70, 59];
+  let OK   = [27, 122, 69];
+  let ALERTE = [178, 34, 34];
+  let PARCH = [251, 247, 235];
+  let BORD = [224, 216, 191];
+
+  let W = 210, H = 297;
+  let M = 16;                 /* marge */
+  let CW = W - 2 * M;         /* largeur utile */
+
+  /* ---------- En-tête obsidienne ---------- */
+  doc.setFillColor(OBSI[0], OBSI[1], OBSI[2]);
+  doc.rect(0, 0, W, 40, 'F');
+  /* Pastille MODE 83 */
+  doc.setFillColor(OR[0], OR[1], OR[2]);
+  doc.roundedRect(M, 11, 18, 18, 3, 3, 'F');
+  doc.setTextColor(OBSI[0], OBSI[1], OBSI[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+  doc.text('83', M + 9, 22.5, { align: 'center' });
+  /* Titre */
+  doc.setTextColor(OR[0], OR[1], OR[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(17);
+  doc.text("Attestation de résultat", M + 24, 18);
+  doc.setTextColor(236, 236, 236);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
+  doc.text("Quiz — Outil de diagnostic système (TSSR)", M + 24, 25);
+  doc.setTextColor(189, 189, 189); doc.setFontSize(10);
+  doc.text("Centre de formation MODE 83 — Draguignan", M + 24, 31);
+  /* Filet doré sous l'en-tête */
+  doc.setDrawColor(OR[0], OR[1], OR[2]); doc.setLineWidth(0.9);
+  doc.line(0, 40, W, 40);
+
+  let y = 53;
+
+  /* ---------- Bloc identité ---------- */
+  doc.setDrawColor(BORD[0], BORD[1], BORD[2]); doc.setLineWidth(0.4);
+  doc.setFillColor(PARCH[0], PARCH[1], PARCH[2]);
+  doc.roundedRect(M, y, CW, 26, 3, 3, 'FD');
+  doc.setTextColor(DOUX[0], DOUX[1], DOUX[2]);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  doc.text("STAGIAIRE", M + 6, y + 8);
+  doc.text("DATE", W - M - 46, y + 8);
+  doc.setTextColor(TXT[0], TXT[1], TXT[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+  /* Nom tronqué proprement si très long */
+  let nom = data.nom;
+  let nomLignes = doc.splitTextToSize(nom, CW - 60);
+  doc.text(nomLignes[0], M + 6, y + 17);
+  doc.setFontSize(12.5);
+  doc.text(data.date, W - M - 46, y + 17);
+  doc.setTextColor(DOUX[0], DOUX[1], DOUX[2]);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  doc.text("Formation TSSR — PowerShell 5.1", M + 6, y + 23.5);
+
+  y += 36;
+
+  /* ---------- Bloc score ---------- */
+  let reussi = data.reussi;
+  let couleurVerdict = reussi ? OK : ALERTE;
+  doc.setDrawColor(OR_F[0], OR_F[1], OR_F[2]); doc.setLineWidth(0.8);
+  doc.setFillColor(PARCH[0], PARCH[1], PARCH[2]);
+  doc.roundedRect(M, y, CW, 40, 3, 3, 'FD');
+
+  /* Grand pourcentage à gauche */
+  doc.setTextColor(couleurVerdict[0], couleurVerdict[1], couleurVerdict[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(38);
+  doc.text(data.pct + " %", M + 10, y + 26);
+  /* Fraction sous le pourcentage */
+  doc.setTextColor(DOUX[0], DOUX[1], DOUX[2]);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(12);
+  doc.text(data.score + " / " + data.total + " bonnes réponses", M + 10, y + 34);
+
+  /* Verdict à droite */
+  doc.setTextColor(TXT[0], TXT[1], TXT[2]);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  doc.text("RÉSULTAT", W - M - 64, y + 11);
+  doc.setTextColor(couleurVerdict[0], couleurVerdict[1], couleurVerdict[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
+  doc.text(reussi ? "RÉUSSI" : "NON ACQUIS", W - M - 64, y + 22);
+  doc.setTextColor(DOUX[0], DOUX[1], DOUX[2]);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  doc.text("Seuil de validation : 70 %", W - M - 64, y + 31);
+
+  y += 50;
+
+  /* ---------- Appréciation ---------- */
+  doc.setTextColor(OR_F[0], OR_F[1], OR_F[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
+  doc.text("Appréciation", M, y);
+  y += 6;
+  doc.setTextColor(TXT[0], TXT[1], TXT[2]);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
+  let apprLignes = doc.splitTextToSize(data.appreciation, CW);
+  doc.text(apprLignes, M, y);
+  y += apprLignes.length * 6 + 6;
+
+  /* ---------- Points à revoir ---------- */
+  doc.setTextColor(OR_F[0], OR_F[1], OR_F[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
+  doc.text("Points à revoir dans le pas à pas de construction", M, y);
+  y += 7;
+
+  let PHASES_PDF = {
+    0:"Phase 0 — Préparer le terrain (console, politique d'exécution, fichier .ps1)",
+    1:"Phase 1 — Les couleurs du thème (les variables)",
+    2:"Phase 2 — Les fonctions d'affichage (function, Write-Host, ReadKey)",
+    3:"Phase 3 — Premières informations système (Get-CimInstance, $env:, /1GB)",
+    4:"Phase 4 — Les tableaux : disque et processus (pipeline, Sort-Object)",
+    5:"Phase 5 — Le menu interactif (switch, do/while, Read-Host)",
+    6:"Phase 6 — Tous les autres diagnostics (try/catch, Where-Object, ping)",
+    7:"Phase 7 — Reprise & message de remerciement (boucle externe, Clear-Host)",
+    8:"Phase 8 — L'export Excel premium (OpenXML, UTF-8 sans BOM, ZIP/XML)",
+    9:"Phase 9 — Compiler l'outil en .exe (ps2exe)"
+  };
+
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+  if (!data.phases || data.phases.length === 0) {
+    doc.setTextColor(OK[0], OK[1], OK[2]);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5);
+    let okTxt = doc.splitTextToSize(
+      "Aucune notion à revoir : toutes les phases de construction sont maîtrisées. Félicitations !", CW);
+    doc.text(okTxt, M, y);
+    y += okTxt.length * 6 + 4;
+  } else {
+    data.phases.forEach(function (p) {
+      /* Puce dorée */
+      doc.setFillColor(OR[0], OR[1], OR[2]);
+      doc.circle(M + 2, y - 1.6, 1.6, 'F');
+      doc.setTextColor(TXT[0], TXT[1], TXT[2]);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+      let nb = data.detailPhases[p];
+      let ligneTxt = PHASES_PDF[p] + "  (" + nb + " question" + (nb > 1 ? "s" : "") + ")";
+      let lignes = doc.splitTextToSize(ligneTxt, CW - 8);
+      doc.text(lignes, M + 7, y);
+      y += lignes.length * 5.6 + 2.4;
+    });
+  }
+
+  /* ---------- Pied de page (consigne TEAMS) ---------- */
+  let yPied = H - 30;
+  doc.setDrawColor(OR[0], OR[1], OR[2]); doc.setLineWidth(0.5);
+  doc.line(M, yPied, W - M, yPied);
+  doc.setTextColor(DOUX[0], DOUX[1], DOUX[2]);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  doc.text("Document à transmettre à votre formateur sur TEAMS, à l'adresse :", M, yPied + 7);
+  doc.setTextColor(OR_F[0], OR_F[1], OR_F[2]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5);
+  doc.text("jeanclaude.lugo@mode83.onmicrosoft.com", M, yPied + 14);
+  doc.setTextColor(150, 150, 150);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+  doc.text("Généré automatiquement — MODE 83, Draguignan — " + data.date, M, yPied + 21);
+
+  /* ---------- Nom de fichier nominatif ---------- */
+  let slug = data.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                     .replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  doc.save("Resultat_Quiz_TSSR_" + slug + ".pdf");
+};
+
+/* ============================================================
+  6) BOUTON RETOUR HAUT — sons départ + arrivée (Web Audio)
+=============================================================== */
+(function () {
+  'use strict';
+  let btn  = document.getElementById('btnRetourHaut');
+  var ring = document.getElementById('btnRetourHautRing');
+  if (!btn) return;
+
+  let SEUIL = 400;
+  let enMontee = false;
+
+  let CIRC = 2 * Math.PI * 26;
+  if (ring) {
+    ring.style.strokeDasharray  = CIRC.toFixed(2);
+    ring.style.strokeDashoffset = CIRC.toFixed(2);
+  }
+
+  let AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null;
+  function audio() {
+    if (!AC) return null;
+    if (!ctx) { try { ctx = new AC(); } catch (e) { return null; } }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function note(fDebut, fFin, retard, duree, forme, gainMax) {
+    let c = audio(); if (!c) return;
+    let t0 = c.currentTime + retard;
+    let osc = c.createOscillator(), g = c.createGain();
+    osc.type = forme || 'sine';
+    osc.frequency.setValueAtTime(fDebut, t0);
+    if (fFin && fFin !== fDebut) osc.frequency.exponentialRampToValueAtTime(fFin, t0 + duree);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gainMax || 0.15, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duree);
+    osc.connect(g).connect(c.destination);
+    osc.start(t0); osc.stop(t0 + duree + 0.05);
+  }
+  /* Son au CLIC : ascension dorée (glissando montant) */
+  function sonClic()    { note(440, 880, 0, .18, 'triangle', .16);
+                          note(660, 990, .05, .16, 'sine', .09); }
+  /* Son d'ARRIVÉE en haut : carillon « ding-ding » d'ascenseur */
+  function sonArrivee() { note(988, 988, 0, .16, 'sine', .16);
+                          note(1319,1319, .12, .32, 'sine', .16); }
+
+  let tick = false;
+  function surDefilement() {
+    let yy = window.pageYOffset || document.documentElement.scrollTop;
+    let h = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    let prog = h > 0 ? Math.min(yy / h, 1) : 0;
+    if (ring) ring.style.strokeDashoffset = (CIRC * (1 - prog)).toFixed(2);
+    btn.classList.toggle('visible', yy > SEUIL);
+    if (enMontee && yy <= 2) {
+      enMontee = false;
+      sonArrivee();
+      btn.classList.add('arrive');
+      setTimeout(function () { btn.classList.remove('arrive'); }, 720);
+    }
+    tick = false;
+  }
+  window.addEventListener('scroll', function () {
+    if (!tick) { tick = true; window.requestAnimationFrame(surDefilement); }
+  }, { passive: true });
+
+  btn.addEventListener('click', function () {
+    sonClic();
+    enMontee = true;
+    let reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduit ? 'auto' : 'smooth' });
+    setTimeout(function () {
+      let yy = window.pageYOffset || document.documentElement.scrollTop;
+      if (enMontee && yy <= 2) { enMontee = false; sonArrivee(); }
+    }, 1200);
+  });
+
+  surDefilement();
+})();
+</script>
+
+<!-- ═══ MÉTÉO EN TEMPS RÉEL — OpenWeatherMap ═══ -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ── Configuration ── */
+      const API_KEY  = 'a98b748d666d3943fe39fb54ad882d9e';
+      const ENDPOINT = 'https://api.openweathermap.org/data/2.5/weather';
+      const REFRESH  = 10 * 60 * 1000; // rafraîchissement toutes les 10 min
+
+      /* ── Éléments DOM ── */
+      const pill    = document.getElementById('weatherPill');
+      const iconEl  = document.getElementById('weatherIcon');
+      const tempEl  = document.getElementById('weatherTemp');
+      const cityEl  = document.getElementById('weatherCity');
+      const dotEl   = document.getElementById('weatherLiveDot');
+      if (!pill || !iconEl || !tempEl || !cityEl) return;
+
+      /* ── Correspondance code OWM → emoji ── */
+      function getEmoji(id, icon) {
+        const night = icon && icon.endsWith('n');
+        if (id < 300) return '⛈️';
+        if (id < 400) return '🌦️';
+        if (id < 511) return '🌧️';
+        if (id < 600) return '🌨️';
+        if (id < 700) return '🌫️';
+        if (id === 800) return night ? '🌙' : '☀️';
+        if (id === 801) return night ? '🌤️' : '🌤️';
+        if (id === 802) return '⛅';
+        return '☁️';
+      }
+
+      /* ── Appel API OpenWeatherMap ── */
+      async function fetchWeather(lat, lon) {
+        const url = `${ENDPOINT}?lat=${lat}&lon=${lon}&units=metric&lang=fr&appid=${API_KEY}`;
+        const r   = await fetch(url);
+        if (!r.ok) throw new Error(`OWM: HTTP ${r.status}`);
+        return r.json();
+      }
+
+      /* ── Mise à jour de l'interface ── */
+      function render(data) {
+        const { weather: [w], main: m, name } = data;
+        const temp  = Math.round(m.temp);
+        const feel  = Math.round(m.feels_like);
+        const desc  = w.description;
+
+        iconEl.textContent = getEmoji(w.id, w.icon);
+        tempEl.textContent = `${temp}°C`;
+        cityEl.textContent = name;
+
+        pill.classList.remove('weather-loading', 'weather-error');
+
+        const title = `${desc.charAt(0).toUpperCase() + desc.slice(1)} · `
+                    + `Ressenti ${feel}°C · Humidité ${m.humidity}%`;
+        pill.title = title;
+        pill.setAttribute('aria-label', `Météo à ${name} : ${title}`);
+
+        console.info(`%c[Météo] ${name} ${temp}°C — ${desc}`,
+          'color:#06b6d4;font-weight:600;');
+      }
+
+      /* ── Affichage d'une erreur ── */
+      function showError(msg) {
+        iconEl.textContent = '⚠️';
+        tempEl.textContent = '--°';
+        cityEl.textContent = 'N/D';
+        pill.classList.remove('weather-loading');
+        pill.classList.add('weather-error');
+        pill.title = msg;
+        pill.setAttribute('aria-label', `Météo indisponible : ${msg}`);
+        console.warn('[Météo TSSR]', msg);
+      }
+
+      /* ── Fallback géolocalisation par IP ──
+           Utilisé si le navigateur refuse l'accès à la position
+           ou si Geolocation n'est pas supporté (fichier local…)   */
+      async function geoByIP() {
+        const r = await fetch('https://ipapi.co/json/');
+        if (!r.ok) throw new Error(`ipapi.co: HTTP ${r.status}`);
+        const { latitude: lat, longitude: lon, city } = await r.json();
+        if (!lat || !lon) throw new Error('Coordonnées IP vides');
+        console.info(`%c[Météo] Géoloc IP : ${city} (${lat.toFixed(2)}, ${lon.toFixed(2)})`,
+          'color:#f59e0b;');
+        return { latitude: lat, longitude: lon };
+      }
+
+      /* ── Chargement principal ── */
+      async function load() {
+        pill.classList.add('weather-loading');
+
+        /* Pas de Geolocation API → fallback immédiat */
+        if (!navigator.geolocation) {
+          try {
+            const { latitude, longitude } = await geoByIP();
+            render(await fetchWeather(latitude, longitude));
+          } catch (e) {
+            showError('Géolocalisation non disponible.');
+          }
+          return;
+        }
+
+        /* Tentative avec la Geolocation du navigateur */
+        navigator.geolocation.getCurrentPosition(
+
+          /* Succès : position précise */
+          async ({ coords: { latitude, longitude } }) => {
+            try {
+              render(await fetchWeather(latitude, longitude));
+            } catch (e) {
+              showError(`Erreur API météo : ${e.message}`);
+            }
+          },
+
+          /* Échec (refus, timeout…) → fallback IP silencieux */
+          async (geoErr) => {
+            console.info('[Météo TSSR] Géoloc navigateur refusée — fallback IP…');
+            try {
+              const { latitude, longitude } = await geoByIP();
+              render(await fetchWeather(latitude, longitude));
+            } catch (e) {
+              const reasons = {
+                1: 'Accès à la position refusé.',
+                2: 'Position introuvable.',
+                3: 'Délai de géolocalisation dépassé.',
+              };
+              showError(reasons[geoErr.code] || 'Erreur de localisation.');
+            }
+          },
+
+          /* Options */
+          { timeout: 8000, maximumAge: 300000, enableHighAccuracy: false }
+        );
+      }
+
+      /* ── Lancement + rafraîchissement automatique ── */
+      load();
+      setInterval(load, REFRESH);
+
+    })();
+  </script>
+  <!-- ═══ MÉTÉO EN TEMPS RÉEL — OpenWeatherMap ═══ -->
+
+
+</body>
+</html>
